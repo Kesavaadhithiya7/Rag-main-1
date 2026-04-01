@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { getStoredAuthData, saveAuthData, clearAuthData, getUserInfo } from '../services/auth';
+import { getStoredAuthData, saveAuthData, clearAuthData, getUserInfo, signInSilently, signOutWithGoogle } from '../services/auth';
 
 const AuthContext = createContext(null);
 
@@ -15,6 +15,16 @@ export const AuthProvider = ({ children }) => {
 
     const checkStoredAuth = async () => {
         try {
+            // Try silent sign in first to get fresh tokens
+            const silentResult = await signInSilently();
+            if (silentResult.success) {
+                setAccessToken(silentResult.accessToken);
+                setUser(silentResult.userInfo);
+                setIsAuthenticated(true);
+                return;
+            }
+
+            // Fallback to stored data
             const data = await getStoredAuthData();
             if (data) {
                 setAccessToken(data.accessToken);
@@ -26,6 +36,21 @@ export const AuthProvider = ({ children }) => {
         } finally {
             setIsLoading(false);
         }
+    };
+
+    const refreshAuth = async () => {
+        try {
+            const result = await signInSilently();
+            if (result.success) {
+                setAccessToken(result.accessToken);
+                setUser(result.userInfo);
+                await saveAuthData(result.accessToken, result.userInfo, 3600);
+                return result.accessToken;
+            }
+        } catch (error) {
+            console.error('Refresh auth failed:', error);
+        }
+        return null;
     };
 
     const signIn = async (token, expiresIn) => {
@@ -46,6 +71,10 @@ export const AuthProvider = ({ children }) => {
 
     const signOut = async () => {
         try {
+            // First, sign out from Google to clear the session and revoke access
+            await signOutWithGoogle();
+
+            // Then clear our local storage and state
             await clearAuthData();
             setUser(null);
             setAccessToken(null);
@@ -64,6 +93,7 @@ export const AuthProvider = ({ children }) => {
                 isAuthenticated,
                 signIn,
                 signOut,
+                refreshAuth,
             }}
         >
             {children}

@@ -4,18 +4,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // ─── Google OAuth Client IDs ─────────────────────────────────────────────────
 // WEB_CLIENT_ID: 'Web application' type from Google Cloud Console
-const WEB_CLIENT_ID = '925000798195-oqrbbtvg9dr5gqvphcogaf341c1dkp0n.apps.googleusercontent.com';
+const WEB_CLIENT_ID = '448834567067-95m2dbltj5mkh90nej57kppstb97o4cu.apps.googleusercontent.com';
 
-// Configure Google Sign-In
 GoogleSignin.configure({
     webClientId: WEB_CLIENT_ID,
-    offlineAccess: true, // required if you want to get a refresh token
-    scopes: [
-        'profile',
-        'email',
-        'https://www.googleapis.com/auth/drive',
-        'https://www.googleapis.com/auth/drive.file',
-    ],
+    offlineAccess: true,
+    scopes: ['profile', 'email']
 });
 
 // ─── Google Auth Service ─────────────────────────────────────────────────────
@@ -24,26 +18,100 @@ export const signInWithGoogle = async () => {
         await GoogleSignin.hasPlayServices();
         const userInfo = await GoogleSignin.signIn();
 
-        // The new versions of the library return data in a slightly different structure
-        // userInfo.data.tokens.accessToken
-        const { tokens } = userInfo.data || userInfo; // Handle different versions if necessary
+        console.log('[Auth] Google Sign-In result type:', userInfo.type);
+
+        const userData = userInfo.data || userInfo;
+
+        if (userInfo.type === 'cancelled') {
+            return { success: false, error: { code: '-3', message: 'User cancelled' } };
+        }
+
+        // Always get fresh tokens
+        const tokens = await GoogleSignin.getTokens();
+
+        console.log('[Auth] Tokens retrieved successfully');
+
+        // Normalize: Google Sign-In SDK uses 'photo', but our UI uses 'picture'
+        const userObj = userData.user || {};
+        if (userObj.photo && !userObj.picture) {
+            userObj.picture = userObj.photo;
+        }
 
         return {
             success: true,
             accessToken: tokens.accessToken,
-            userInfo: (userInfo.data || userInfo).user,
+            idToken: tokens.idToken,
+            userInfo: userObj,
         };
     } catch (error) {
-        console.error('[Auth] Google Sign-In Error:', error);
+        console.error('[Auth] Google Sign-In Error details:', error);
+        return {
+            success: false,
+            error: {
+                code: error.code,
+                message: error.message,
+                ...error
+            }
+        };
+    }
+};
+
+/**
+ * Silently signs in the user and returns fresh tokens.
+ * Useful for refreshing expired tokens without user interaction.
+ */
+export const signInSilently = async () => {
+    try {
+        await GoogleSignin.hasPlayServices();
+        const userInfo = await GoogleSignin.signInSilently();
+        const tokens = await GoogleSignin.getTokens();
+
+        console.log('[Auth] Silent Sign-In successful');
+
+        // Normalize: Google Sign-In SDK uses 'photo', but our UI uses 'picture'
+        const userObj = (userInfo.data || userInfo).user || {};
+        if (userObj.photo && !userObj.picture) {
+            userObj.picture = userObj.photo;
+        }
+
+        return {
+            success: true,
+            accessToken: tokens.accessToken,
+            userInfo: userObj,
+        };
+    } catch (error) {
+        console.log('[Auth] Silent Sign-In failed:', error.message);
         return { success: false, error };
+    }
+};
+
+export const getRefreshTokens = async () => {
+    try {
+        const tokens = await GoogleSignin.getTokens();
+        return tokens;
+    } catch (error) {
+        console.error('[Auth] Failed to get tokens:', error);
+        return null;
     }
 };
 
 export const signOutWithGoogle = async () => {
     try {
-        await GoogleSignin.signOut();
+        // Only try to sign out if we can
+        // We catch 'SIGN_IN_REQUIRED' because it just means they are already logged out of Google
+        try {
+            await GoogleSignin.signOut();
+            await GoogleSignin.revokeAccess();
+        } catch (e) {
+            if (e.code === 'SIGN_IN_REQUIRED') {
+                console.log('[Auth] Already signed out from Google');
+            } else {
+                throw e;
+            }
+        }
+        console.log('[Auth] Google Sign-Out clean result');
     } catch (error) {
-        console.error('[Auth] Google Sign-Out Error:', error);
+        console.warn('[Auth] Google Sign-Out Warn:', error.message);
     }
 };
 

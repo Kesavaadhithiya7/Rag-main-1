@@ -1,191 +1,144 @@
-import { GROQ_API_KEY } from '../config/keys';
+import { GoogleGenerativeAI } from "@google/generative-ai";
 import * as Speech from 'expo-speech';
+import { GEMINI_API_KEY, DEFAULT_MODEL, MODEL_TEMPERATURE } from '../config/aiConfig';
+
+// Initialize the Google Generative AI with the API Key
+const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 
 /**
- * Sanitizes context to prevent leaked tech strings like [object Promise]
+ * DIRECT CLIENT-SIDE RAG: MULTIMODAL CHAT
+ * Uses Gemini 1.5's massive context window to avoid complex vector DBs and Python backends.
  */
-const sanitizeContext = (text) => {
-    if (!text) return "";
-    return text.toString()
-        .replace(/\[object Promise\]/g, "")
-        .replace(/undefined/g, "");
-};
-
-/**
- * Chat with Groq LPU (Llama 3.3) with Streaming support for instant feel
- */
-export const askGeminiWithContext = async (userInput, context, history = [], onChunk = null) => {
+export const askGeminiDirect = async (userInput, context = "", history = [], onChunk = null, fileData = []) => {
     try {
-        const cleanContext = sanitizeContext(context);
-        const truncatedContext = cleanContext.substring(0, 15000) || "None";
-
-        const systemPrompt = `You are a professional RAG assistant for Drivedrop.
-        Current Context: ${truncatedContext}
-        
-        RULES:
-        1. Use the context to answer accurately.
-        2. Respond in the same language as the user (Tamil/Hindi supported).
-        3. Use **bolding** for keywords.
-        4. Be extremely fast and concise.`;
-
-        // Format history for Groq (OpenAI compatible)
-        const messages = [
-            { role: "system", content: systemPrompt },
-            ...history.map(h => ({
-                role: h.role === 'model' ? 'assistant' : 'user',
-                content: typeof h.parts[0].text === 'string' ? h.parts[0].text : JSON.stringify(h.parts[0].text)
-            })),
-            { role: "user", content: userInput }
-        ];
-
-        const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-            method: "POST",
-            headers: {
-                "Authorization": `Bearer ${GROQ_API_KEY}`,
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                model: "llama-3.3-70b-versatile",
-                messages: messages,
-                temperature: 0.5,
-                max_tokens: 800,
-                stream: !!onChunk // Enable streaming if callback provided
-            })
-        });
-
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error?.message || "Groq API Error");
+        if (!GEMINI_API_KEY || GEMINI_API_KEY === "YOUR_GEMINI_API_KEY_HERE") {
+             throw new Error("Gemini API Key is missing. Please set it in src/config/aiConfig.js");
         }
 
-        // DIRECT GROQ CHAT: Implement WORD-BY-WORD STREAMING with fallback
-        if (!!onChunk && typeof TextDecoder !== 'undefined' && response.body?.getReader) {
-            try {
-                const reader = response.body.getReader();
-                const decoder = new TextDecoder();
-                let fullText = "";
+        const model = genAI.getGenerativeModel({ 
+            model: DEFAULT_MODEL, 
+            generationConfig: { temperature: MODEL_TEMPERATURE } 
+        });
 
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
+        // 1. Prepare chat parts: Multimodal (Files) + Context Text + User Input
+        const chatParts = [];
 
-                    const chunk = decoder.decode(value);
-                    const lines = chunk.split("\n");
-
-                    for (const line of lines) {
-                        if (line.startsWith("data: ")) {
-                            const dataStr = line.replace("data: ", "").trim();
-                            if (dataStr === "[DONE]") break;
-                            try {
-                                const json = JSON.parse(dataStr);
-                                const content = json.choices[0]?.delta?.content || "";
-                                if (content) {
-                                    fullText += content;
-                                    onChunk(fullText);
-                                }
-                            } catch (e) { }
+        // 1a. Add files (PDF/Images) as multimodal inline data if provided
+        if (fileData && fileData.length > 0) {
+            fileData.forEach(file => {
+                if (file.base64 && file.mimeType) {
+                    chatParts.push({
+                        inlineData: {
+                            data: file.base64,
+                            mimeType: file.mimeType
                         }
-                    }
+                    });
                 }
-                return fullText;
-            } catch (streamError) {
-                console.warn("Streaming failed, falling back to full response:", streamError);
+            });
+        }
+
+        // 1b. Add textual context (Scraped text or indexed metadata)
+        if (context) {
+            chatParts.push({ text: `KNOWLEDGE BASE CONTEXT:\n${context}\n\n` });
+        }
+
+        // 1c. Add current user input
+        chatParts.push({ text: userInput });
+
+        // 2. Prepare History for standard Google format
+        const chatHistory = history.map(h => ({
+            role: h.role === 'assistant' ? 'model' : 'user',
+            parts: [{ text: h.content || h.text || "" }]
+        }));
+
+        // 3. Request Streaming Response
+        const chat = model.startChat({
+            history: chatHistory,
+        });
+
+        console.log(`[Gemini-JS] PROMPT: ${userInput.substring(0, 50)}...`);
+        console.log(`[Gemini-JS] Sending to model: ${DEFAULT_MODEL}`);
+
+        // 1. Send the message (non-streaming)
+        const result = await chat.sendMessage(chatParts);
+        
+        if (!result || !result.response) {
+            console.error("[Gemini-JS] Nil result/response object.");
+            throw new Error("No response received from Gemini.");
+        }
+
+        const responseData = await result.response;
+        console.log(`[Gemini-JS] Response data received.`);
+
+        // CHECK SAFETY FILTERS
+        if (responseData.promptFeedback?.blockReason) {
+             const reason = `Blocked: ${responseData.promptFeedback.blockReason}`;
+             console.warn(`[Gemini-JS] ${reason}`);
+             return { text: `[Safety Filter] Your request was blocked: ${reason}`, metadata: { blocked: true } };
+        }
+
+        // 2. Extract Response Text safely
+        let fullText = "";
+        try {
+            fullText = responseData.text();
+        } catch (e) {
+            console.error("[Gemini-JS] .text() extraction failed:", e);
+            // Fallback: try candidates if text() fails
+            if (responseData.candidates?.[0]?.content?.parts?.[0]?.text) {
+                fullText = responseData.candidates[0].content.parts[0].text;
+            } else {
+                fullText = "The AI returned an empty or restricted response.";
             }
         }
 
-        // Fallback for non-streaming or failed streaming
-        const data = await response.json();
-        const resultText = data.choices[0]?.message?.content || "";
-        if (onChunk) onChunk(resultText);
-        return resultText;
+        console.log(`[Gemini-JS] Final Output Length: ${fullText.length} chars.`);
+
+        // 3. Callback for UI
+        if (onChunk) onChunk(fullText);
+
+        return {
+            text: fullText,
+            metadata: { engine: 'Drivedrop RAG (JS/Direct)', model: DEFAULT_MODEL, historyLen: history.length }
+        };
 
     } catch (error) {
-        console.error("Groq/Gemini fallback error:", error);
-        throw new Error("AI is currently unavailable. Check your connection.");
+        console.error("[Gemini-JS] Inference error:", error);
+        throw error;
     }
 };
 
-
 /**
- * Detect language based on character ranges (Simple heuristic)
+ * AUDIO / VISION UTILS
  */
 export const detectLanguage = (text) => {
     if (!text) return 'en';
-    const cleanText = text.replace(/\*\*/g, '');
-    if (/[\u0B80-\u0BFF]/.test(cleanText)) return 'ta'; // Tamil
-    if (/[\u0900-\u097F]/.test(cleanText)) return 'hi'; // Hindi
+    if (/[\u0B80-\u0BFF]/.test(text)) return 'ta'; // Tamil
+    if (/[\u0900-\u097F]/.test(text)) return 'hi'; // Hindi
     return 'en';
 };
 
-/**
- * Generate a comprehensive audio overview of the file content in a specific language
- */
-export const generateAudioOverview = async (language, context, retryCount = 0) => {
-    try {
-        const langMap = {
-            'en': 'English',
-            'ta': 'Tamil',
-            'hi': 'Hindi'
-        };
-        const langName = langMap[language] || 'English';
-        const cleanContext = sanitizeContext(context);
-        const truncatedContext = cleanContext.substring(0, 30000) || "None";
-
-        const prompt = `CRITICAL: You MUST write your entire response ONLY in ${langName}. 
-        Provide a comprehensive, engaging "Audio Overview" summary of the following document. 
-        It should sound like a natural verbal briefing. 
-        Keep it professional yet conversational. 
-        Do not use any language other than ${langName}.
-        
-        CONTEXT:
-        ${truncatedContext}`;
-
-        // Fixed: Groq doesn't support system prompt/histories in a simple way for Overview, 
-        // so we use the standard completion flow but return the full text.
-        return await askGeminiWithContext(prompt, "", []);
-    } catch (error) {
-        console.error("Audio Overview Error:", error);
-
-        if (error.status === 429 || error.message?.includes('429') && retryCount < 1) {
-            await sleep(2000);
-            return generateAudioOverview(language, context, retryCount + 1);
-        }
-
-        throw new Error(error.status === 429 ? "QUOTA_EXCEEDED" : "Failed to generate audio overview");
-    }
+export const generateAudioOverview = async (language, context, fileData = []) => {
+    const prompt = `Generate a professional 3-sentence audio briefing summary of this content for a voice report in ${language}. Provide only the summary text.`;
+    const result = await askGeminiDirect(prompt, context, [], null, fileData);
+    return result.text;
 };
 
-/**
- * Read text aloud using Expo Speech with language support
- */
-export const speakText = (text, langCode = 'en', onDone) => {
-    const voiceMap = {
-        'en': 'en-US',
-        'ta': 'ta-IN',
-        'hi': 'hi-IN'
-    };
-
-    // Strip markdown before speaking to avoid "asterisk asterisk"
-    const cleanText = text
-        .replace(/\*\*/g, '') // bold
-        .replace(/#/g, '')    // headers
-        .replace(/\*/g, '')    // bullets
-        .replace(/_/g, '')    // italics
-        .trim();
-
+export const speakText = (text, langCode = 'en', onDone, onBoundary) => {
+    const voiceMap = { 'en': 'en-US', 'ta': 'ta-IN', 'hi': 'hi-IN' };
+    const cleanText = text.replace(/\*\*/g, ''); 
     Speech.speak(cleanText, {
         language: voiceMap[langCode] || 'en-US',
-        pitch: 1.0,
-        rate: 1.0,
-        onDone: onDone,
+        onDone,
         onStopped: onDone,
-        onError: onDone
+        onError: onDone,
+        onBoundary: (event) => {
+            if (onBoundary) {
+                onBoundary(event.charIndex / cleanText.length);
+            }
+        }
     });
 };
 
-/**
- * Stop any currently playing speech
- */
-export const stopSpeaking = () => {
-    Speech.stop();
-};
+export const stopSpeaking = () => Speech.stop();
+export const pauseSpeech = () => Speech.pause();
+export const resumeSpeech = () => Speech.resume();

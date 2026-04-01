@@ -21,7 +21,7 @@
       }
     },
     "android": {
-      "package": "com.drivedrop.app",
+      "package": "com.drivedrop.app.cloud",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/logo.png",
@@ -51,13 +51,16 @@
           "iCloudContainerEnvironment": "Production"
         }
       ],
+      "expo-font",
       "expo-web-browser",
-      "expo-font"
+      "./withAndroidExcludes",
+      "expo-asset"
     ],
     "extra": {
       "eas": {
-        "projectId": "8bfd7c5b-1145-4cd9-ab3f-3408b7719f38"
+        "projectId": "ec854051-20c0-4c4b-9fae-a468debb903c"
       }
-    }
+    },
+    "owner": "adhisk"
   }
 }

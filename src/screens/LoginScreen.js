@@ -1,18 +1,16 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
     View,
     Text,
     Image,
     TouchableOpacity,
     StyleSheet,
-    Animated,
-    Dimensions,
-    Alert,
     ActivityIndicator,
+    Linking,
+    Dimensions,
+    Animated,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { MaterialIcons } from '@expo/vector-icons';
-import { Colors, Typography, Spacing, BorderRadius, Elevation } from '../styles/theme';
+import { Entypo, MaterialCommunityIcons } from '@expo/vector-icons';
 import { signInWithGoogle } from '../services/auth';
 import { useAuth } from '../context/AuthContext';
 
@@ -20,31 +18,63 @@ const { width } = Dimensions.get('window');
 
 const LoginScreen = ({ navigation }) => {
     const { signIn } = useAuth();
-    const fadeAnim = useRef(new Animated.Value(0)).current;
-    const slideAnim = useRef(new Animated.Value(30)).current;
-    const buttonScale = useRef(new Animated.Value(0.9)).current;
-    const [isLoading, setIsLoading] = React.useState(false);
+    const [isLoading, setIsLoading] = useState(false);
 
-    // Entry animation
+    // Animation values
+    const fadeAnimHeader = useRef(new Animated.Value(0)).current;
+    const translateYHeader = useRef(new Animated.Value(-50)).current;
+
+    const scaleAnimLogo = useRef(new Animated.Value(0.8)).current;
+    const fadeAnimLogo = useRef(new Animated.Value(0)).current;
+
+    const fadeAnimBottom = useRef(new Animated.Value(0)).current;
+    const translateYBottom = useRef(new Animated.Value(50)).current;
+
     useEffect(() => {
-        Animated.parallel([
-            Animated.timing(fadeAnim, {
-                toValue: 1,
-                duration: 800,
-                useNativeDriver: true,
-            }),
-            Animated.timing(slideAnim, {
-                toValue: 0,
-                duration: 800,
-                useNativeDriver: true,
-            }),
-            Animated.spring(buttonScale, {
-                toValue: 1,
-                friction: 4,
-                tension: 40,
-                delay: 400,
-                useNativeDriver: true,
-            }),
+        // Sequence of entrance animations
+        Animated.stagger(150, [
+            // 1. Header fades in and slides down
+            Animated.parallel([
+                Animated.timing(fadeAnimHeader, {
+                    toValue: 1,
+                    duration: 600,
+                    useNativeDriver: true,
+                }),
+                Animated.spring(translateYHeader, {
+                    toValue: 0,
+                    friction: 8,
+                    tension: 40,
+                    useNativeDriver: true,
+                }),
+            ]),
+            // 2. Logo fades in and scales up
+            Animated.parallel([
+                Animated.timing(fadeAnimLogo, {
+                    toValue: 1,
+                    duration: 500,
+                    useNativeDriver: true,
+                }),
+                Animated.spring(scaleAnimLogo, {
+                    toValue: 1,
+                    friction: 5,
+                    tension: 60,
+                    useNativeDriver: true,
+                }),
+            ]),
+            // 3. Bottom section fades in and slides up
+            Animated.parallel([
+                Animated.timing(fadeAnimBottom, {
+                    toValue: 1,
+                    duration: 600,
+                    useNativeDriver: true,
+                }),
+                Animated.spring(translateYBottom, {
+                    toValue: 0,
+                    friction: 8,
+                    tension: 40,
+                    useNativeDriver: true,
+                }),
+            ]),
         ]).start();
     }, []);
 
@@ -52,25 +82,17 @@ const LoginScreen = ({ navigation }) => {
         try {
             console.log('[Login] Starting Google Sign-In...');
             setIsLoading(true);
-
             const result = await signInWithGoogle();
-
             if (result.success) {
                 console.log('[Login] Sign-In successful, syncing with AuthContext...');
-                // signIn function in AuthContext likely handles userInfo and token persistence
-                await signIn(result.accessToken, 3600); // Assuming 3600s default expiry
-                navigation.replace('Home');
+                await signIn(result.accessToken, 3600);
             } else {
-                if (result.error?.code !== '-3') { // Ignore user cancellation code if applicable
-                    console.error('[Login] Sign-In result error:', result.error);
-                    Alert.alert('Sign In Failed', 'Unable to complete sign in. Please try again.');
-                } else {
-                    console.log('[Login] User cancelled sign-in');
+                if (result.error?.code !== '-3' && result.error?.code !== 'SIGN_IN_CANCELLED') {
+                    console.error('[Login] Sign-In result error details:', result.error);
                 }
             }
         } catch (error) {
             console.error('[Login] Sign-In error:', error);
-            Alert.alert('Error', 'An unexpected error occurred during sign in');
         } finally {
             setIsLoading(false);
         }
@@ -78,70 +100,86 @@ const LoginScreen = ({ navigation }) => {
 
     return (
         <View style={styles.container}>
-            <LinearGradient
-                colors={['#ffffff', '#f0f4ff', '#e8eeff']}
-                style={styles.gradient}
-            >
-                <Animated.View
-                    style={[
-                        styles.content,
-                        {
-                            opacity: fadeAnim,
-                            transform: [{ translateY: slideAnim }],
-                        },
-                    ]}
-                >
-                    {/* Logo Section */}
-                    <View style={styles.logoSection}>
+            {/* Top Pattern Header */}
+            <Animated.View style={[
+                styles.topPatternContainer,
+                {
+                    opacity: fadeAnimHeader,
+                    transform: [{ translateY: translateYHeader }]
+                }
+            ]}>
+                <Image
+                    source={require('../../assets/top_logo.jpg')}
+                    style={styles.topPatternImage}
+                    resizeMode="cover"
+                />
+            </Animated.View>
 
-                        <Text style={styles.subtitle}>
-                            Your intelligent RAG chatbot powered{'\n'}by Google Gemini AI
-                        </Text>
+            <View style={styles.mainContent}>
+                {/* Central Logo Area */}
+                <Animated.View style={[
+                    styles.logoContainer,
+                    {
+                        opacity: fadeAnimLogo,
+                        transform: [{ scale: scaleAnimLogo }]
+                    }
+                ]}>
+                    <Image
+                        source={require('../../assets/logo.png')}
+                        style={styles.mainLogo}
+                        resizeMode="contain"
+                    />
+                    <View style={styles.logoTitleContainer}>
+                        <MaterialCommunityIcons name="image-multiple-outline" size={24} color="#1f2937" style={styles.logoTitleIcon} />
+                        <Text style={styles.logoTitleText}>AI RAG Chatbot</Text>
                     </View>
+                </Animated.View>
 
-                    {/* Features section removed as requested */}
-
-
-                    {/* Sign In Button */}
-                    <Animated.View
-                        style={[
-                            styles.buttonContainer,
-                            { transform: [{ scale: buttonScale }] },
-                        ]}
-                    >
-                        <TouchableOpacity
-                            style={styles.signInButton}
-                            onPress={handleSignIn}
-                            disabled={isLoading || !request}
-                            activeOpacity={0.85}
-                        >
-                            {isLoading ? (
-                                <ActivityIndicator size="small" color={Colors.textPrimary} />
-                            ) : (
-                                <>
-                                    <Image
-                                        source={{ uri: 'https://developers.google.com/identity/images/g-logo.png' }}
-                                        style={styles.googleIcon}
-                                    />
-                                    <Text style={styles.signInText}>Sign in with Google</Text>
-                                </>
-                            )}
-                        </TouchableOpacity>
-                    </Animated.View>
-
-                    <Text style={styles.termsText}>
-                        By signing in, you agree to our Terms of Service{'\n'}and Privacy Policy
-                    </Text>
-
+                {/* Bottom Section */}
+                <Animated.View style={[
+                    styles.bottomSection,
+                    {
+                        opacity: fadeAnimBottom,
+                        transform: [{ translateY: translateYBottom }]
+                    }
+                ]}>
+                    {/* LinkedIn Connect Area */}
                     <TouchableOpacity
-                        style={styles.skipButton}
-                        onPress={() => navigation.replace('Home')}
-                        activeOpacity={0.6}
+                        style={styles.linkedInContainer}
+                        onPress={() => Linking.openURL('https://www.linkedin.com/in/kesava-adhithiya-c-259977355?utm_source=share_via&utm_content=profile&utm_medium=member_android')}
+                        activeOpacity={0.8}
                     >
-                        <Text style={styles.skipText}>Skip sign in</Text>
+                        <Entypo name="linkedin-with-circle" size={42} color="#0a66c2" />
+                        <View style={styles.linkedInTextContainer}>
+                            <Text style={styles.linkedInSubtitle}>for future builds</Text>
+                            <Text style={styles.linkedInTitle}>Connect with Developer</Text>
+                        </View>
+                    </TouchableOpacity>
+
+                    {/* Google Sync Info */}
+                    <Text style={styles.syncText}>Auto sync with Google Drive</Text>
+
+                    {/* Google Sign In Button */}
+                    <TouchableOpacity
+                        style={styles.googleButton}
+                        onPress={handleSignIn}
+                        disabled={isLoading}
+                        activeOpacity={0.85}
+                    >
+                        {isLoading ? (
+                            <ActivityIndicator size="small" color="#fff" />
+                        ) : (
+                            <>
+                                <Image
+                                    source={{ uri: 'https://img.icons8.com/color/48/000000/google-logo.png' }}
+                                    style={styles.googleIcon}
+                                />
+                                <Text style={styles.googleButtonText}>Continue with Google</Text>
+                            </>
+                        )}
                     </TouchableOpacity>
                 </Animated.View>
-            </LinearGradient>
+            </View>
         </View>
     );
 };
@@ -149,76 +187,100 @@ const LoginScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
+        backgroundColor: '#edf2f7', // Accurately matched light blue-grey
     },
-    gradient: {
-        flex: 1,
+    topPatternContainer: {
+        width: width,
+        height: 260,
+        position: 'absolute',
+        top: 0,
+        left: 0,
     },
-    content: {
-        flex: 1,
-        paddingHorizontal: Spacing.xl,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    logoSection: {
-        alignItems: 'center',
-        marginBottom: 40,
-        marginTop: -150,
-        marginLeft: 20,
-    },
-
-    appName: {
-        fontSize: 30,
-        fontWeight: '700',
-        color: Colors.black,
-        letterSpacing: -0.5,
-        marginBottom: 8,
-    },
-    subtitle: {
-        ...Typography.body1,
-        color: Colors.textSecondary,
-        textAlign: 'center',
-        lineHeight: 24,
-    },
-    buttonContainer: {
+    topPatternImage: {
         width: '100%',
-        marginBottom: 20,
+        height: '100%',
     },
-    signInButton: {
+    mainContent: {
+        flex: 1,
+        justifyContent: 'space-between',
+        paddingTop: 240, // Positioned directly under the header
+        paddingBottom: 40,
+    },
+    logoContainer: {
+        alignItems: 'center',
+    },
+    mainLogo: {
+        width: 160,
+        height: 160,
+        marginBottom: 12,
+    },
+    logoTitleContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginTop: 4,
+    },
+    logoTitleIcon: {
+        marginRight: 10,
+    },
+    logoTitleText: {
+        fontSize: 17,
+        fontWeight: '500',
+        color: '#374151',
+        letterSpacing: 0.3,
+    },
+    bottomSection: {
+        alignItems: 'center',
+        paddingHorizontal: 24,
+    },
+    linkedInContainer: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: Colors.surface,
+        marginBottom: 70,
+    },
+    linkedInTextContainer: {
+        marginLeft: 14,
+        justifyContent: 'center',
+    },
+    linkedInSubtitle: {
+        fontSize: 14,
+        color: '#6b7280',
+        marginBottom: 1,
+    },
+    linkedInTitle: {
+        fontSize: 16,
+        fontWeight: '600',
+        color: '#111827',
+        letterSpacing: 0.2,
+    },
+    syncText: {
+        fontSize: 15,
+        color: '#4b5563',
+        marginBottom: 14,
+        fontWeight: '500',
+    },
+    googleButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#000000',
         paddingVertical: 14,
-        paddingHorizontal: Spacing.lg,
-        borderRadius: BorderRadius.xl,
-        borderWidth: 1,
-        borderColor: Colors.lightGray,
-        gap: Spacing.md,
-        ...Elevation.medium,
+        paddingHorizontal: 20,
+        borderRadius: 30, // Fully rounded
+        width: '85%',
+        maxWidth: 340,
+        height: 56,
     },
     googleIcon: {
         width: 24,
         height: 24,
+        marginRight: 12,
     },
-    signInText: {
-        ...Typography.subtitle1,
-        color: Colors.textPrimary,
+    googleButtonText: {
+        fontSize: 16,
         fontWeight: '500',
-    },
-    termsText: {
-        ...Typography.caption,
-        color: Colors.textTertiary,
-        textAlign: 'center',
-        lineHeight: 18,
-    },
-    skipButton: {
-        marginTop: 16,
-        paddingVertical: 8,
-    },
-    skipText: {
-        ...Typography.body2,
-        color: Colors.textSecondary,
-        textDecorationLine: 'underline',
+        color: '#ffffff',
+        letterSpacing: 0.3,
     },
 });
 

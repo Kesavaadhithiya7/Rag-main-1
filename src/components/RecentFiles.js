@@ -4,23 +4,41 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { Colors, Spacing, Elevation, BorderRadius, Typography } from '../styles/theme';
 import { getFileIcon, formatDate } from '../services/driveApi';
 
+// Uniform light blue color matching user's request
+const CARD_BG_COLOR = '#e8f0fe';
+
+const Separator = () => <View style={{ width: 12 }} />;
+
+// Hash function not needed for uniform color
+
+const getEmojiForMime = (mime) => {
+    if (mime?.includes('pdf')) return '📜';
+    if (mime?.includes('presentation') || mime?.includes('powerpoint')) return '📊';
+    if (mime?.includes('document') || mime?.includes('word')) return '📄';
+    if (mime?.includes('spreadsheet') || mime?.includes('excel')) return '📉';
+    if (mime?.includes('image')) return '🖼️';
+    if (mime?.includes('folder')) return '📁';
+    return '📝';
+};
+
 const RecentFiles = ({ files, isLoading, onFilePress, onViewAll }) => {
     const renderFileItem = ({ item }) => {
-        const icon = getFileIcon(item.mimeType);
+        const bgColor = CARD_BG_COLOR;
+        const emoji = getEmojiForMime(item.mimeType);
 
         return (
             <TouchableOpacity
-                style={styles.fileItem}
+                style={[styles.fileItem, { backgroundColor: bgColor }]}
                 onPress={() => onFilePress?.(item)}
                 activeOpacity={0.7}
             >
-                <View style={[styles.fileIcon, { backgroundColor: `${icon.color}12` }]}>
-                    <MaterialIcons name={icon.name} size={24} color={icon.color} />
+                <Text style={styles.emojiText}>{emoji}</Text>
+                <View style={styles.info}>
+                    <Text style={styles.fileName} numberOfLines={2}>
+                        {item.name}
+                    </Text>
+                    <Text style={styles.fileDate}>{formatDate(item.modifiedTime)}</Text>
                 </View>
-                <Text style={styles.fileName} numberOfLines={2}>
-                    {item.name}
-                </Text>
-                <Text style={styles.fileDate}>{formatDate(item.modifiedTime)}</Text>
             </TouchableOpacity>
         );
     };
@@ -29,11 +47,10 @@ const RecentFiles = ({ files, isLoading, onFilePress, onViewAll }) => {
         return (
             <View style={styles.container}>
                 <View style={styles.sectionHeader}>
-                    <Text style={styles.sectionTitle}>Recent</Text>
+                    <Text style={[styles.sectionTitle, { fontWeight: 'bold' }]}>Recent Files</Text>
                 </View>
                 <View style={styles.loadingContainer}>
                     <ActivityIndicator size="small" color={Colors.primary} />
-                    <Text style={styles.loadingText}>Loading recent files...</Text>
                 </View>
             </View>
         );
@@ -42,7 +59,7 @@ const RecentFiles = ({ files, isLoading, onFilePress, onViewAll }) => {
     return (
         <View style={styles.container}>
             <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Recent</Text>
+                <Text style={[styles.sectionTitle, { fontWeight: 'bold' }]}>Recent Files</Text>
                 {onViewAll && (
                     <TouchableOpacity onPress={onViewAll} activeOpacity={0.7}>
                         <Text style={styles.viewAllText}>View all</Text>
@@ -58,95 +75,70 @@ const RecentFiles = ({ files, isLoading, onFilePress, onViewAll }) => {
                     horizontal
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.listContent}
-                    ItemSeparatorComponent={() => <View style={{ width: 12 }} />}
+                    ItemSeparatorComponent={Separator}
                 />
-            ) : (
-                <View style={styles.emptyContainer}>
-                    <MaterialIcons name="history" size={40} color={Colors.lightGray} />
-                    <Text style={styles.emptyText}>No recent files</Text>
-                    <Text style={styles.emptySubtext}>
-                        Files you open will appear here
-                    </Text>
-                </View>
-            )}
+            ) : null}
         </View>
     );
 };
 
 const styles = StyleSheet.create({
     container: {
-        paddingVertical: Spacing.md,
+        paddingVertical: 16,
     },
     sectionHeader: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: Spacing.md,
-        marginBottom: Spacing.md,
+        paddingHorizontal: 16,
+        marginBottom: 12,
     },
     sectionTitle: {
-        ...Typography.h3,
-        color: Colors.textPrimary,
+        fontSize: 20,
+        fontWeight: 'bold',
+        color: '#000000',
     },
     viewAllText: {
-        ...Typography.subtitle2,
+        fontSize: 14,
         color: Colors.primary,
+        fontWeight: '500',
     },
     listContent: {
-        paddingHorizontal: Spacing.md,
+        paddingHorizontal: 16,
     },
     fileItem: {
-        width: 150,
-        backgroundColor: Colors.surface,
-        borderRadius: BorderRadius.lg,
-        padding: Spacing.md,
-        borderWidth: 1,
-        borderColor: Colors.extraLightGray,
-        ...Elevation.low,
-    },
-    fileIcon: {
-        width: 44,
-        height: 44,
-        borderRadius: BorderRadius.md,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: Spacing.sm,
-    },
-    fileName: {
-        ...Typography.subtitle2,
-        color: Colors.textPrimary,
-        marginBottom: 4,
-        height: 36,
-    },
-    fileDate: {
-        ...Typography.caption,
-        color: Colors.textTertiary,
-    },
-    loadingContainer: {
+        width: 160,
+        height: 100,
+        borderRadius: 24,
+        padding: 16,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: Spacing.xl,
-        gap: Spacing.sm,
+        gap: 12,
+        borderWidth: 1,
+        borderColor: '#000000',
     },
-    loadingText: {
-        ...Typography.body2,
-        color: Colors.textSecondary,
+    emojiText: {
+        fontSize: 24,
     },
-    emptyContainer: {
+    info: {
+        flex: 1,
+    },
+    fileName: {
+        fontSize: 15,
+        fontWeight: '700',
+        color: '#1f1f1f',
+        lineHeight: 18,
+    },
+    fileDate: {
+        fontSize: 12,
+        color: '#5f6368',
+        marginTop: 2,
+    },
+    loadingContainer: {
+        paddingVertical: 40,
         alignItems: 'center',
-        paddingVertical: Spacing.xl,
-        gap: Spacing.xs,
-    },
-    emptyText: {
-        ...Typography.subtitle1,
-        color: Colors.textSecondary,
-        marginTop: Spacing.sm,
-    },
-    emptySubtext: {
-        ...Typography.body2,
-        color: Colors.textTertiary,
+        justifyContent: 'center',
     },
 });
 
-export default RecentFiles;
+export default React.memo(RecentFiles);

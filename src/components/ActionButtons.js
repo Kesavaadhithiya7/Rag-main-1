@@ -20,7 +20,7 @@ const ActionButtons = ({ onCamera, onCreateNew }) => {
                 activeOpacity={0.8}
             >
                 <MaterialIcons name="add" size={20} color="white" />
-                <Text style={styles.createText}>Create New</Text>
+                <Text style={styles.createText}>Drop New</Text>
             </TouchableOpacity>
         </View>
     );

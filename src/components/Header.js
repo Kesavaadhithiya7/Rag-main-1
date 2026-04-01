@@ -1,23 +1,20 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Image } from 'expo-image';
+import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Colors, Spacing, Elevation, BorderRadius, Typography } from '../styles/theme';
 import { useAuth } from '../context/AuthContext';
 
-const Header = ({ onProfilePress, onSearchPress }) => {
+const Header = ({ onProfilePress, onSearchPress, onLogoPress }) => {
     const { user } = useAuth();
 
     return (
         <View style={styles.container}>
             <View style={styles.leftSection}>
-                <TouchableOpacity onPress={onProfilePress} activeOpacity={0.7}>
+                <TouchableOpacity onPress={onLogoPress} activeOpacity={0.7}>
                     <Image
                         source={require('../../assets/top_logo.jpg')}
                         style={styles.logo}
-                        contentFit="contain"
+                        resizeMode="contain"
                     />
-
                 </TouchableOpacity>
             </View>
 
@@ -28,7 +25,7 @@ const Header = ({ onProfilePress, onSearchPress }) => {
                         onPress={onSearchPress}
                         activeOpacity={0.7}
                     >
-                        <MaterialIcons name="search" size={24} color={Colors.mediumGray} />
+                        <MaterialIcons name="search" size={28} color={Colors.mediumGray} />
                     </TouchableOpacity>
                 )}
 
@@ -41,7 +38,7 @@ const Header = ({ onProfilePress, onSearchPress }) => {
                         <Image
                             source={{ uri: user.picture }}
                             style={styles.profileImage}
-                            contentFit="cover"
+                            resizeMode="cover"
                         />
                     ) : (
                         <View style={styles.profilePlaceholder}>
@@ -84,14 +81,14 @@ const styles = StyleSheet.create({
     rightSection: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: Spacing.xs,
+        gap: Spacing.sm,
     },
     iconButton: {
         padding: Spacing.sm,
         borderRadius: BorderRadius.full,
     },
     profileButton: {
-        marginLeft: Spacing.xs,
+        marginLeft: Spacing.sm,
     },
     profileImage: {
         width: 36,

@@ -3,22 +3,11 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Typography } from '../styles/theme';
 
-const PASTEL_COLORS = [
-    '#e5f1f4', // Light blue/teal
-    '#efe8fb', // Light purple
-    '#e6f4ea', // Light green
-    '#fce8e6', // Light pink
-    '#fef7e0'  // Light yellow
-];
+// Uniform light blue color matching user's request
+const CARD_BG_COLOR = '#e8f0fe';
 
 // Helper to reliably map a string to an index
-const hashString = (str) => {
-    let hash = 0;
-    for (let i = 0; i < str.length; i++) {
-        hash = str.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    return Math.abs(hash);
-};
+// Hash function not needed for uniform color
 
 // Generic emoji map based on mime type
 const getEmojiForMime = (mime) => {
@@ -32,22 +21,50 @@ const getEmojiForMime = (mime) => {
 
 // Helper for relative time (e.g. "8 hours ago")
 const getRelativeTime = (timestamp) => {
-    const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-    const daysDifference = Math.round((new Date(timestamp).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
-    const hoursDifference = Math.round((new Date(timestamp).getTime() - new Date().getTime()) / (1000 * 60 * 60));
-    const minutesDifference = Math.round((new Date(timestamp).getTime() - new Date().getTime()) / (1000 * 60));
+    if (!timestamp) return 'recently';
 
-    if (Math.abs(minutesDifference) < 60) {
-        return rtf.format(minutesDifference, 'minute');
-    } else if (Math.abs(hoursDifference) < 24) {
-        return rtf.format(hoursDifference, 'hour');
-    } else {
-        return rtf.format(daysDifference, 'day');
-    }
+    const now = new Date();
+    const then = new Date(timestamp);
+    const seconds = Math.floor((now - then) / 1000);
+
+    if (seconds < 60) return 'just now';
+
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes}m`;
+
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours}h`;
+
+    const days = Math.floor(hours / 24);
+    if (days < 7) return `${days}d`;
+
+    return then.toLocaleDateString();
 };
 
-const ChatCard = ({ chat, onPress }) => {
-    const bgColor = PASTEL_COLORS[hashString(chat.fileName || '') % PASTEL_COLORS.length];
+const cleanChatTitle = (title) => {
+    if (!title || title === "Drivedrop RAG Chat") return "New Chat";
+
+    // If it's already a clean AI title (no common file extensions at end), keep it
+    const hasExtension = /\.(pdf|docx|txt|jpg|jpeg|png|xlsx|pptx|csv|md|py|js|html|css|json)$/i.test(title);
+    if (!hasExtension && !title.includes('_') && !title.includes('-')) return title;
+
+    // It looks like a filename, clean it up
+    let clean = title.replace(/\.(pdf|docx|txt|jpg|jpeg|png|xlsx|pptx|csv|md|py|js|html|css|json)$/i, ''); // strip extension
+    clean = clean.replace(/[_\-\.]/g, ' '); // technical separators to spaces
+
+    // Handle camelCase
+    clean = clean.replace(/([a-z])([A-Z])/g, '$1 $2');
+
+    // Capitalize each word properly
+    return clean.split(' ')
+        .filter(w => w.length > 0)
+        .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+        .join(' ') || title;
+};
+
+const ChatCard = ({ chat, onPress, onDelete }) => {
+    const displayTitle = cleanChatTitle(chat.fileName);
+    const bgColor = CARD_BG_COLOR;
     const emoji = getEmojiForMime(chat.mimeType);
     const timeText = getRelativeTime(chat.timestamp);
 
@@ -61,16 +78,28 @@ const ChatCard = ({ chat, onPress }) => {
 
             <View style={styles.info}>
                 <Text style={styles.fileName} numberOfLines={1}>
-                    {chat.fileName}
+                    {displayTitle}
                 </Text>
 
                 <Text style={styles.subtitle} numberOfLines={1}>
-                    1 source • {timeText.replace('in ', '').replace(/ ago$/, '')} ago
+                    {chat.sourcesCount || (chat.isMultiSource ? 'Multiple' : '1')} - Dropped file • {timeText}
                 </Text>
             </View>
 
-            <View style={styles.playButtonContainer}>
-                <MaterialIcons name="play-arrow" size={24} color="#1f1f1f" />
+            <View style={styles.rightActions}>
+                <TouchableOpacity
+                    style={styles.deleteButton}
+                    onPress={(e) => {
+                        e.stopPropagation();
+                        onDelete?.(chat);
+                    }}
+                >
+                    <MaterialIcons name="delete-outline" size={20} color="#1A1A1A" />
+                </TouchableOpacity>
+
+                <View style={styles.playButtonContainer}>
+                    <MaterialIcons name="chevron-right" size={24} color="#1f1f1f" />
+                </View>
             </View>
         </TouchableOpacity>
     );
@@ -85,6 +114,8 @@ const styles = StyleSheet.create({
         borderRadius: 24, // NotebookLM rounded pill shape
         marginBottom: 12,
         marginHorizontal: 16,
+        borderWidth: 1,
+        borderColor: '#000000',
     },
     emojiText: {
         fontSize: 24,
@@ -96,8 +127,8 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     fileName: {
-        ...Typography.subtitle1,
-        fontWeight: '500',
+        fontSize: 17,
+        fontWeight: '600',
         color: '#1f1f1f',
         marginBottom: 4,
     },
@@ -105,6 +136,21 @@ const styles = StyleSheet.create({
         ...Typography.caption,
         color: '#5f6368',
         fontSize: 13,
+    },
+    rightActions: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    deleteButton: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: '#F1F3F4', // Soft neutral gray
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: 'rgba(0,0,0,0.05)',
     },
     playButtonContainer: {
         width: 36,
@@ -124,4 +170,4 @@ const styles = StyleSheet.create({
     }
 });
 
-export default ChatCard;
+export default React.memo(ChatCard);

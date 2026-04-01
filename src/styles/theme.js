@@ -8,7 +8,7 @@ export const Colors = {
     error: '#ea4335',
 
     // Neutrals
-    black: '#202124',
+    black: '#000000',
     darkGray: '#3c4043',
     mediumGray: '#5f6368',
     lightGray: '#dadce0',
@@ -18,7 +18,7 @@ export const Colors = {
     surfaceVariant: '#f8f9fa',
 
     // Text
-    textPrimary: '#202124',
+    textPrimary: '#000000',
     textSecondary: '#5f6368',
     textTertiary: '#80868b',
     textOnPrimary: '#ffffff',

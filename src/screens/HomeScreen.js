@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
     View,
     Text,
@@ -12,9 +12,13 @@ import {
     ActivityIndicator,
     StatusBar,
     Platform,
+    Animated,
+    Dimensions,
+    Linking,
+    Image,
 } from 'react-native';
-import { Image } from 'expo-image';
-import { MaterialIcons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { MaterialIcons, AntDesign, Entypo } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { Colors, Spacing, Typography, BorderRadius, Elevation } from '../styles/theme';
@@ -43,7 +47,38 @@ const HomeScreen = ({ navigation }) => {
     const [selectionMode, setSelectionMode] = useState(false);
     const [selectedFiles, setSelectedFiles] = useState(new Set());
     const [isUploading, setIsUploading] = useState(false);
+    const [expandedAbout, setExpandedAbout] = useState(false);
+    const [expandedDeveloper, setExpandedDeveloper] = useState(false);
 
+    // Drawer animation
+    const screenWidth = Dimensions.get('window').width;
+    const slideAnim = useRef(new Animated.Value(screenWidth)).current;
+
+    useEffect(() => {
+        if (showProfileMenu) {
+            Animated.timing(slideAnim, {
+                toValue: 0,
+                duration: 300,
+                useNativeDriver: true,
+            }).start();
+        } else {
+            Animated.timing(slideAnim, {
+                toValue: screenWidth,
+                duration: 250,
+                useNativeDriver: true,
+            }).start();
+        }
+    }, [showProfileMenu]);
+
+    const closeProfileMenu = () => {
+        Animated.timing(slideAnim, {
+            toValue: screenWidth,
+            duration: 250,
+            useNativeDriver: true,
+        }).start(() => {
+            setShowProfileMenu(false);
+        });
+    };
     useEffect(() => {
         if (accessToken) {
             loadData();
@@ -51,19 +86,34 @@ const HomeScreen = ({ navigation }) => {
     }, [accessToken]);
 
     useEffect(() => {
-        if (activeTab === 'recent') {
+        if (activeTab === 'recent' && user) {
             loadRecentChats();
         }
-    }, [activeTab]);
+    }, [activeTab, user]);
 
     const loadRecentChats = async () => {
         try {
-            const data = await AsyncStorage.getItem('@recent_chats');
+            // Use specific key for this account (Pattern from user request)
+            const userKey = user?.sub || user?.id || user?.email || 'guest';
+            const STORAGE_KEY = `@recent_chats_${userKey}`;
+
+            let data = await AsyncStorage.getItem(STORAGE_KEY);
+
+            // If no data for this user, check if we need to clean up the old universal key
+            if (!data) {
+                const oldData = await AsyncStorage.getItem('@recent_chats');
+                if (oldData) {
+                    await AsyncStorage.removeItem('@recent_chats');
+                }
+            }
+
             if (data) {
                 setRecentChats(JSON.parse(data));
+            } else {
+                setRecentChats([]);
             }
         } catch (e) {
-            console.error("Failed to load chats:", e);
+            console.error("[Storage] Failed to load secure chats:", e);
         }
     };
 
@@ -78,6 +128,10 @@ const HomeScreen = ({ navigation }) => {
             setRecentFiles(result.files || []);
         } catch (error) {
             console.error('Failed to load recent files:', error);
+            // Only alert if it's the active tab or a critical error
+            if (activeTab === 'files') {
+                Alert.alert('Drive Error', error.message || 'Failed to load recent files');
+            }
         } finally {
             setIsLoadingRecent(false);
         }
@@ -90,6 +144,9 @@ const HomeScreen = ({ navigation }) => {
             setAllFiles(result.files || []);
         } catch (error) {
             console.error('Failed to load files:', error);
+            if (activeTab === 'files') {
+                Alert.alert('Drive Error', error.message || 'Failed to load My Drive files');
+            }
         } finally {
             setIsLoadingFiles(false);
         }
@@ -102,6 +159,11 @@ const HomeScreen = ({ navigation }) => {
     }, [accessToken]);
 
     const handleUpload = async () => {
+        if (!accessToken) {
+            Alert.alert('Sign In Required', 'Please sign in with Google to upload files to your Drive.');
+            return;
+        }
+
         try {
             const result = await DocumentPicker.getDocumentAsync({
                 copyToCacheDirectory: true,
@@ -115,11 +177,16 @@ const HomeScreen = ({ navigation }) => {
                     const uploadedFile = await uploadFile(
                         accessToken,
                         file.uri,
-                        file.name,
+                        file.name || 'document',
                         file.mimeType || 'application/octet-stream'
                     );
+
+                    // Refresh file lists
                     loadData();
                     setIsUploading(false);
+
+                    Alert.alert('Success', 'File uploaded successfully!');
+
                     // Navigate directly to chat with the new file
                     navigation.navigate('Chat', {
                         sources: [{
@@ -130,10 +197,12 @@ const HomeScreen = ({ navigation }) => {
                     });
                 } catch (err) {
                     setIsUploading(false);
-                    Alert.alert('Error', 'Failed to upload file');
+                    console.error('[Home] Upload error:', err);
+                    Alert.alert('Upload Failed', err.message || 'Failed to upload file to Google Drive');
                 }
             }
         } catch (error) {
+            console.error('[Home] Picker error:', error);
             Alert.alert('Error', 'Failed to pick file');
         }
     };
@@ -147,7 +216,7 @@ const HomeScreen = ({ navigation }) => {
             }
 
             const result = await ImagePicker.launchCameraAsync({
-                mediaTypes: ImagePicker.MediaTypeOptions.All,
+                mediaTypes: ImagePicker.MediaTypeOptions.Images,
                 quality: 0.8,
             });
 
@@ -179,7 +248,8 @@ const HomeScreen = ({ navigation }) => {
                 }
             }
         } catch (error) {
-            Alert.alert('Error', 'Failed to open camera');
+            console.error('[Camera] Error launching camera:', error);
+            Alert.alert('Error', `Failed to open camera: ${error.message || 'Unknown error'}`);
         }
     };
 
@@ -254,6 +324,37 @@ const HomeScreen = ({ navigation }) => {
         });
     };
 
+    const handleDeleteChat = (chat) => {
+        Alert.alert(
+            'Delete Chat',
+            'Are you sure you want to delete this chat?',
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            const userKey = user?.sub || user?.id || user?.email || 'guest';
+                            const STORAGE_KEY = `@recent_chats_${userKey}`;
+                            const updatedChats = recentChats.filter(c => c.fileId !== chat.fileId);
+
+                            await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updatedChats));
+                            setRecentChats(updatedChats);
+                        } catch (e) {
+                            console.error("[Storage] Failed to delete chat:", e);
+                            Alert.alert('Error', 'Failed to delete chat session.');
+                        }
+                    },
+                },
+            ]
+        );
+    };
+
+    const handlePreview = (file) => {
+        navigation.navigate('FilePreview', { file });
+    };
+
     const handleSignOut = () => {
         Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
             { text: 'Cancel', style: 'cancel' },
@@ -262,10 +363,14 @@ const HomeScreen = ({ navigation }) => {
                 style: 'destructive',
                 onPress: async () => {
                     await signOut();
-                    navigation.replace('Login');
                 },
             },
         ]);
+    };
+
+    const handleSwitchAccount = async () => {
+        // Since we go back to Login screen on signOut, this effectively allows switching
+        await signOut();
     };
 
     const tabs = [
@@ -304,22 +409,30 @@ const HomeScreen = ({ navigation }) => {
                 />
             </View>
 
-            {/* Quick Access / Recent - only show on My Drive tab */}
-            {activeTab === 'files' && (
+            {/* Quick Access / Recent - Visible ONLY in My Drive tab, removed from Recent tab as requested */}
+            {activeTab === 'files' && recentFiles && (
                 <RecentFiles
                     files={recentFiles}
                     isLoading={isLoadingRecent}
                     onFilePress={handleFilePress}
                 />
             )}
+
+            {/* Section Header for Recent Chats */}
+            {activeTab === 'recent' && recentChats.length > 0 && (
+                <View style={styles.sectionHeader}>
+                    <Text style={styles.sectionTitle}>Recent Chat</Text>
+                </View>
+            )}
         </View>
     );
 
     // Determine which data to show in the main list based on the active tab
-    const getListData = () => {
+    const listData = useMemo(() => {
         switch (activeTab) {
             case 'recent':
-                return recentChats;
+                // Only show recent RAG chats in the Recent tab
+                return recentChats.map(c => ({ ...c, type: 'chat', key: `chat-${c.fileId}` }));
             case 'files':
                 return allFiles;
             case 'shared':
@@ -328,14 +441,32 @@ const HomeScreen = ({ navigation }) => {
             default:
                 return allFiles;
         }
-    };
+    }, [activeTab, recentChats, allFiles]);
 
-    const getListLoadingStatus = () => {
+    const isListLoading = useMemo(() => {
         return activeTab === 'recent' ? false : isLoadingFiles; // Chats load instantly from local storage
-    };
+    }, [activeTab, isLoadingFiles]);
+
+    // Memoize renderItem to prevent re-creating on every render
+    const renderItem = useCallback(({ item }) => (
+        item.type === 'chat' ? (
+            <ChatCard chat={item} onPress={handleChatPress} onDelete={handleDeleteChat} />
+        ) : (
+            <FileCard
+                file={item}
+                onPress={handleFilePress}
+                onPreview={handlePreview}
+                isSelected={selectedFiles.has(item.id)}
+                onSelect={handleSelect}
+                selectionMode={selectionMode}
+            />
+        )
+    ), [handleChatPress, handleDeleteChat, handleFilePress, handlePreview, selectedFiles, handleSelect, selectionMode]);
+
+    const keyExtractor = useCallback((item) => item.key || item.fileId || item.id, []);
 
     return (
-        <View style={styles.container}>
+        <SafeAreaView style={styles.container} edges={['top']}>
             <StatusBar barStyle="dark-content" backgroundColor={Colors.background} />
 
             {/* Header */}
@@ -355,21 +486,9 @@ const HomeScreen = ({ navigation }) => {
             )}
             {/* File List */}
             <FlatList
-                data={getListData()}
-                keyExtractor={(item) => item.fileId || item.id}
-                renderItem={({ item }) => (
-                    activeTab === 'recent' ? (
-                        <ChatCard chat={item} onPress={handleChatPress} />
-                    ) : (
-                        <FileCard
-                            file={item}
-                            onPress={handleFilePress}
-                            isSelected={selectedFiles.has(item.id)}
-                            onSelect={handleSelect}
-                            selectionMode={selectionMode}
-                        />
-                    )
-                )}
+                data={listData}
+                keyExtractor={keyExtractor}
+                renderItem={renderItem}
                 ListHeaderComponent={renderHeader}
                 refreshControl={
                     <RefreshControl
@@ -379,7 +498,7 @@ const HomeScreen = ({ navigation }) => {
                     />
                 }
                 ListEmptyComponent={
-                    !getListLoadingStatus() ? (
+                    !isListLoading ? (
                         <View style={styles.emptyContainer}>
                             <MaterialIcons
                                 name={activeTab === 'files' ? "folder-open" : "history"}
@@ -400,6 +519,10 @@ const HomeScreen = ({ navigation }) => {
                     )
                 }
                 contentContainerStyle={styles.listContent}
+                removeClippedSubviews={true}
+                maxToRenderPerBatch={10}
+                windowSize={5}
+                initialNumToRender={8}
             />
 
             {selectionMode ? (
@@ -473,28 +596,36 @@ const HomeScreen = ({ navigation }) => {
                 </View>
             </Modal>
 
-            {/* Profile Menu Modal (Google Account Switcher Style) */}
+            {/* Profile Menu Drawer (Google Account Switcher Style) */}
             <Modal
                 visible={showProfileMenu}
                 transparent
                 animationType="fade"
-                onRequestClose={() => setShowProfileMenu(false)}
+                onRequestClose={closeProfileMenu}
             >
                 <TouchableOpacity
                     style={styles.profileOverlay}
                     activeOpacity={1}
-                    onPress={() => setShowProfileMenu(false)}
+                    onPress={closeProfileMenu}
                 >
-                    <View style={styles.googleAccountModal}>
+                    <Animated.View
+                        style={[
+                            styles.googleAccountModal,
+                            { transform: [{ translateX: slideAnim }] }
+                        ]}
+                    >
+                        {/* Status bar offset for full screen drawer on Android */}
+                        <View style={{ height: Platform.OS === 'android' ? StatusBar.currentHeight : 0 }} />
+
                         {/* Close button row */}
                         <View style={styles.modalTopBar}>
-                            <TouchableOpacity onPress={() => setShowProfileMenu(false)}>
+                            <TouchableOpacity onPress={closeProfileMenu}>
                                 <MaterialIcons name="close" size={24} color={Colors.textSecondary} />
                             </TouchableOpacity>
                             <Image
                                 source={require('../../assets/top_logo.jpg')}
                                 style={styles.googleLogoSmall}
-                                contentFit="contain"
+                                resizeMode="contain"
                             />
                             <View style={{ width: 24 }} />
                         </View>
@@ -512,42 +643,85 @@ const HomeScreen = ({ navigation }) => {
                             )}
                             <Text style={styles.accountName}>{user?.name || 'User'}</Text>
                             <Text style={styles.accountEmail}>{user?.email || ''}</Text>
-
-                            <TouchableOpacity style={styles.manageAccountBtn}>
-                                <Text style={styles.manageAccountText}>Manage your Google Account</Text>
-                            </TouchableOpacity>
                         </View>
 
                         <View style={styles.accountDivider} />
 
-                        {/* List of other accounts (mocked to just show "Add another account" for now since auth-session only gives us 1) */}
+                        {/* Account options */}
                         <View style={styles.otherAccountsList}>
+                            {/* About DriveDrop */}
                             <TouchableOpacity
                                 style={styles.accountRow}
-                                onPress={async () => {
-                                    setShowProfileMenu(false);
-                                    await signOut();
-                                    navigation.replace('Login');
-                                }}
+                                onPress={() => setExpandedAbout(!expandedAbout)}
                             >
                                 <View style={styles.iconCircle}>
-                                    <MaterialIcons name="person-add-alt" size={20} color={Colors.textSecondary} />
+                                    <MaterialIcons name="info-outline" size={20} color={Colors.textPrimary} />
                                 </View>
-                                <Text style={styles.accountRowText}>Add another account</Text>
+                                <Text style={styles.accountRowText}>About DriveDrop</Text>
+                                <MaterialIcons
+                                    name={expandedAbout ? "keyboard-arrow-up" : "keyboard-arrow-down"}
+                                    size={20}
+                                    color={Colors.textSecondary}
+                                    style={{ marginLeft: 'auto' }}
+                                />
                             </TouchableOpacity>
+                            {expandedAbout && (
+                                <View style={styles.expandedContent}>
+                                    <Text style={styles.expandedText}>
+                                        DriveDrop is an AI-based RAG assistant developed in March 2026 by Kesava Adhithiya C. It is designed to assist with research and information retrieval.
+                                    </Text>
+                                </View>
+                            )}
+
+                            {/* Developer Info */}
+                            <TouchableOpacity
+                                style={styles.accountRow}
+                                onPress={() => setExpandedDeveloper(!expandedDeveloper)}
+                            >
+                                <View style={styles.iconCircle}>
+                                    <MaterialIcons name="code" size={20} color={Colors.textPrimary} />
+                                </View>
+                                <Text style={styles.accountRowText}>Developer Info</Text>
+                                <MaterialIcons
+                                    name={expandedDeveloper ? "keyboard-arrow-up" : "keyboard-arrow-down"}
+                                    size={20}
+                                    color={Colors.textSecondary}
+                                    style={{ marginLeft: 'auto' }}
+                                />
+                            </TouchableOpacity>
+                            {expandedDeveloper && (
+                                <View style={styles.expandedContent}>
+                                    <Text style={styles.expandedText}>
+                                        Drivedrop is designed and developed by Kesava Adhithiya C.
+                                    </Text>
+                                    <Text style={styles.expandedText}>Contact: kesavaadhithiya7@gmail.com</Text>
+                                    <Text style={styles.expandedText}>Phone: 9363294125</Text>
+                                </View>
+                            )}
 
                             <TouchableOpacity
                                 style={styles.accountRow}
-                                onPress={async () => {
-                                    setShowProfileMenu(false);
-                                    await signOut();
-                                    navigation.replace('Login');
+                                onPress={() => {
+                                    Linking.openURL('https://www.linkedin.com/in/kesava-adhithiya-c-259977355?utm_source=share_via&utm_content=profile&utm_medium=member_android');
                                 }}
                             >
-                                <View style={styles.iconCircle}>
-                                    <MaterialIcons name="manage-accounts" size={20} color={Colors.textSecondary} />
+                                <View style={[styles.iconCircle, { backgroundColor: '#0077B5', borderPadding: 4 }]}>
+                                    <Entypo name="linkedin" size={18} color="white" />
                                 </View>
-                                <Text style={styles.accountRowText}>Manage accounts on this device</Text>
+                                <Text style={styles.accountRowText}>LinkedIn Profile</Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={[styles.accountRow, styles.signOutRow]}
+                                onPress={() => {
+                                    closeProfileMenu();
+                                    handleSignOut();
+                                }}
+                            >
+                                <View style={[styles.iconCircle]}>
+                                    <MaterialIcons name="logout" size={20} color={Colors.textPrimary} />
+                                </View>
+                                <Text style={[styles.accountRowText, styles.signOutText]}>Sign out</Text>
                             </TouchableOpacity>
                         </View>
 
@@ -559,10 +733,10 @@ const HomeScreen = ({ navigation }) => {
                             <Text style={styles.footerLinkDot}>•</Text>
                             <Text style={styles.footerLinkText}>Terms of Service</Text>
                         </View>
-                    </View>
+                    </Animated.View>
                 </TouchableOpacity>
             </Modal>
-        </View>
+        </SafeAreaView>
     );
 };
 
@@ -570,7 +744,6 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: Colors.background,
-        paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 44,
     },
     quickActions: {
         flexDirection: 'row',
@@ -625,12 +798,12 @@ const styles = StyleSheet.create({
     },
     tabText: {
         fontSize: 14,
-        color: '#3c4043',
+        color: '#000000',
         fontWeight: '500',
     },
     activeTabText: {
-        color: '#202124',
-        fontWeight: '600',
+        color: '#000000',
+        fontWeight: '700', // Increased weight for active tab
     },
     sectionHeader: {
         flexDirection: 'row',
@@ -640,8 +813,9 @@ const styles = StyleSheet.create({
         paddingVertical: Spacing.md,
     },
     sectionTitle: {
-        ...Typography.subtitle1,
-        color: Colors.textPrimary,
+        fontSize: 20,
+        color: '#000000',
+        fontWeight: 'bold',
     },
     listContent: {
         paddingBottom: 120,
@@ -713,11 +887,17 @@ const styles = StyleSheet.create({
         color: Colors.textOnPrimary,
     },
     // Google Account Modal Styles
+    profileOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.4)', // Dim background
+        flexDirection: 'row', // Align content horizontally
+        justifyContent: 'flex-end', // Push drawer to the right side
+    },
     googleAccountModal: {
-        width: '90%',
-        maxWidth: 400,
+        width: '85%',
+        height: '100%', // Full height for the drawer style
+        maxWidth: 350,
         backgroundColor: Colors.surface,
-        borderRadius: 24,
         overflow: 'hidden',
         paddingVertical: Spacing.md,
         ...Elevation.high,
@@ -787,6 +967,17 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingVertical: 12,
         paddingHorizontal: Spacing.lg,
+    },
+    expandedContent: {
+        paddingHorizontal: Spacing.lg + 48,
+        paddingBottom: 12,
+    },
+    expandedText: {
+        fontSize: 14,
+        color: Colors.textSecondary,
+        lineHeight: 20,
+        marginBottom: 6,
+        fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
     },
     iconCircle: {
         width: 32,
@@ -866,6 +1057,19 @@ const styles = StyleSheet.create({
         ...Typography.body1,
         color: Colors.textPrimary,
         fontWeight: '500',
+    },
+    signOutRow: {
+        marginTop: 4,
+        borderTopWidth: 1,
+        borderTopColor: Colors.extraLightGray,
+        paddingTop: 12,
+    },
+    signOutIconCircle: {
+        backgroundColor: Colors.extraLightGray,
+    },
+    signOutText: {
+        color: Colors.textPrimary,
+        fontWeight: '600',
     },
 });
 

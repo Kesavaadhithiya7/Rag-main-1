@@ -1,29 +1,30 @@
 /**
- * Service to connect the Expo app to the Python RAG Backend
+ * Service to connect the Expo app to the Cloud Python RAG Backend on Render
  */
 
-// Replace with your local IP address if testing on a physical device (e.g., 'http://192.168.1.5:8000')
-const PYTHON_BACKEND_URL = 'http://10.0.2.2:8000';
+export const PYTHON_BACKEND_URL = 'https://ragdrive-backend.onrender.com';
 
 /**
  * Chat with Python RAG Backend
  */
-export const askPythonRag = async (fileId, fileName, mimeType, accessToken, query, history = [], fileContent = null, onChunk = null) => {
+export const askPythonRag = async (fileId, fileName, mimeType, accessToken, query, history = [], extra = {}) => {
     try {
+        console.log(`[Python-RAG] Sending query for ${fileName}...`);
         const response = await fetch(`${PYTHON_BACKEND_URL}/chat`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify({
-                file_id: fileId,
-                file_name: fileName,
-                mime_type: mimeType,
-                access_token: accessToken,
+                file_id: fileId || "",
+                file_name: fileName || "General Chat",
+                mime_type: mimeType || "text/plain",
+                access_token: accessToken || "",
                 query: query,
-                history: history,
-                file_content: fileContent ? fileContent.toString().replace(/\[object Promise\]/g, "") : null
+                history: history || [],
+                thread_id: extra.threadId || null
             }),
+
         });
 
         if (!response.ok) {
@@ -31,38 +32,28 @@ export const askPythonRag = async (fileId, fileName, mimeType, accessToken, quer
             throw new Error(errorData.detail || 'Python backend error');
         }
 
-        // If not streaming, return full text (though backend now always streams)
-        if (!onChunk) {
-            return await response.text();
-        }
-
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let fullText = "";
-
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-
-            const chunk = decoder.decode(value, { stream: true });
-            fullText += chunk;
-            onChunk(fullText); // Stream to UI
-        }
-        return fullText;
-
+        const data = await response.json();
+        return {
+            text: data.answer,
+            threadId: data.thread_id,
+            metadata: { engine: 'Agentic RAG for Dummies', model: 'gemini-1.5-flash' }
+        };
     } catch (error) {
         console.error("Python RAG Error:", error);
         throw error;
     }
 };
 
-
 /**
  * Check if the Python backend is reachable
  */
 export const checkBackendHealth = async () => {
     try {
-        const response = await fetch(PYTHON_BACKEND_URL, { timeout: 2000 });
+        // The Python backend on Render has its health check at the root '/'
+        const response = await fetch(`${PYTHON_BACKEND_URL}/`, { 
+            method: 'GET',
+            headers: { 'Accept': 'application/json' }
+        });
         return response.ok;
     } catch (e) {
         return false;

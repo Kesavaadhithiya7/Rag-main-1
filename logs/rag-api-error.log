@@ -1,0 +1,88 @@
+2026-03-07 12:09:09: Traceback (most recent call last):
+2026-03-07 12:09:09:   File "c:\Users\rames\Desktop\rag\agentic-rag-for-dummies-main\fastapi_server.py", line 34, in <module>
+2026-03-07 12:09:09:     default_rag.initialize()
+2026-03-07 12:09:09:   File "c:\Users\rames\Desktop\rag\agentic-rag-for-dummies-main\project\core\rag_system.py", line 22, in initialize
+2026-03-07 12:09:09:     self.vector_db.create_collection(self.collection_name)
+2026-03-07 12:09:09:   File "c:\Users\rames\Desktop\rag\agentic-rag-for-dummies-main\project\db\vector_db_manager.py", line 59, in create_collection
+2026-03-07 12:09:09:     print(f"\u2713 Collection already exists: {collection_name}")
+2026-03-07 12:09:09:   File "C:\Users\rames\AppData\Local\Programs\Python\Python312\Lib\encodings\cp1252.py", line 19, in encode
+2026-03-07 12:09:09:     return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+2026-03-07 12:09:09: ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-03-07 12:09:09: UnicodeEncodeError: 'charmap' codec can't encode character '\u2713' in position 0: character maps to <undefined>
+2026-03-07 12:09:10: Exception ignored in: <function QdrantClient.__del__ at 0x00000204DA12FF60>
+2026-03-07 12:09:10: Traceback (most recent call last):
+2026-03-07 12:09:10:   File "C:\Users\rames\AppData\Local\Programs\Python\Python312\Lib\site-packages\qdrant_client\qdrant_client.py", line 169, in __del__
+2026-03-07 12:09:10:   File "C:\Users\rames\AppData\Local\Programs\Python\Python312\Lib\site-packages\qdrant_client\qdrant_client.py", line 178, in close
+2026-03-07 12:09:10:   File "C:\Users\rames\AppData\Local\Programs\Python\Python312\Lib\site-packages\qdrant_client\local\qdrant_local.py", line 85, in close
+2026-03-07 12:09:10: ImportError: sys.meta_path is None, Python is likely shutting down
+2026-03-07 12:09:40: Traceback (most recent call last):
+2026-03-07 12:09:40:   File "c:\Users\rames\Desktop\rag\agentic-rag-for-dummies-main\fastapi_server.py", line 34, in <module>
+2026-03-07 12:09:40:     default_rag.initialize()
+2026-03-07 12:09:40:   File "c:\Users\rames\Desktop\rag\agentic-rag-for-dummies-main\project\core\rag_system.py", line 22, in initialize
+2026-03-07 12:09:40:     self.vector_db.create_collection(self.collection_name)
+2026-03-07 12:09:40:   File "c:\Users\rames\Desktop\rag\agentic-rag-for-dummies-main\project\db\vector_db_manager.py", line 59, in create_collection
+2026-03-07 12:09:40:     
+2026-03-07 12:09:40: print(f"\u2713 Collection already exists: {collection_name}")
+2026-03-07 12:09:40:   File "C:\Users\rames\AppData\Local\Programs\Python\Python312\Lib\encodings\cp1252.py", line 19, in encode
+2026-03-07 12:09:40:     return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+2026-03-07 12:09:40:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-03-07 12:09:40: UnicodeEncodeError
+2026-03-07 12:09:40: : 'charmap' codec can't encode character '\u2713' in position 0: character maps to <undefined>
+2026-03-07 12:09:40: Exception ignored in: <function QdrantClient.__del__ at 0x000001EDFF5AFF60>
+2026-03-07 12:09:40: Traceback (most recent call last):
+2026-03-07 12:09:40:   File "C:\Users\rames\AppData\Local\Programs\Python\Python312\Lib\site-packages\qdrant_client\qdrant_client.py", line 169, in __del__
+2026-03-07 12:09:40:   File "C:\Users\rames\AppData\Local\Programs\Python\Python312\Lib\site-packages\qdrant_client\qdrant_client.py", line 178, in close
+2026-03-07 12:09:40:   File "C:\Users\rames\AppData\Local\Programs\Python\Python312\Lib\site-packages\qdrant_client\local\qdrant_local.py", line 85, in close
+2026-03-07 12:09:40: ImportError: sys.meta_path is None, Python is likely shutting down
+2026-03-07 12:10:12: Traceback (most recent call last):
+2026-03-07 12:10:12:   File "c:\Users\rames\Desktop\rag\agentic-rag-for-dummies-main\fastapi_server.py", line 34, in <module>
+2026-03-07 12:10:12:     default_rag.initialize()
+2026-03-07 12:10:12:   File "c:\Users\rames\Desktop\rag\agentic-rag-for-dummies-main\project\core\rag_system.py", line 22, in initialize
+2026-03-07 12:10:12:     self.vector_db.create_collection(self.collection_name)
+2026-03-07 12:10:12:   File "c:\Users\rames\Desktop\rag\agentic-rag-for-dummies-main\project\db\vector_db_manager.py", line 59, in create_collection
+2026-03-07 12:10:12:     print(f"\u2713 Collection already exists: {collection_name}")
+2026-03-07 12:10:12:   File "C:\Users\rames\AppData\Local\Programs\Python\Python312\Lib\encodings\cp1252.py", line 19, in encode
+2026-03-07 12:10:12:     return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+2026-03-07 12:10:12:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-03-07 12:10:12: UnicodeEncodeError: 'charmap' codec can't encode character '\u2713' in position 0: character maps to <undefined>
+2026-03-07 12:10:13: Exception ignored in: <function QdrantClient.__del__ at 0x00000195567BFF60>
+2026-03-07 12:10:13: Traceback (most recent call last):
+2026-03-07 12:10:13:   File "C:\Users\rames\AppData\Local\Programs\Python\Python312\Lib\site-packages\qdrant_client\qdrant_client.py", line 169, in __del__
+2026-03-07 12:10:13:   File "C:\Users\rames\AppData\Local\Programs\Python\Python312\Lib\site-packages\qdrant_client\qdrant_client.py", line 178, in close
+2026-03-07 12:10:13:   File "C:\Users\rames\AppData\Local\Programs\Python\Python312\Lib\site-packages\qdrant_client\local\qdrant_local.py", line 85, in close
+2026-03-07 12:10:13: : sys.meta_path is None, Python is likely shutting down
+2026-03-07 12:10:48: Traceback (most recent call last):
+2026-03-07 12:10:48:   File "c:\Users\rames\Desktop\rag\agentic-rag-for-dummies-main\fastapi_server.py", line 34, in <module>
+2026-03-07 12:10:48:     default_rag.initialize()
+2026-03-07 12:10:48:   File "c:\Users\rames\Desktop\rag\agentic-rag-for-dummies-main\project\core\rag_system.py", line 22, in initialize
+2026-03-07 12:10:48:     self.vector_db.create_collection(self.collection_name)
+2026-03-07 12:10:48:   File "c:\Users\rames\Desktop\rag\agentic-rag-for-dummies-main\project\db\vector_db_manager.py", line 59, in create_collection
+2026-03-07 12:10:48:     print(f"\u2713 Collection already exists: {collection_name}")
+2026-03-07 12:10:48:   File "C:\Users\rames\AppData\Local\Programs\Python\Python312\Lib\encodings\cp1252.py", line 19, in encode
+2026-03-07 12:10:48:     return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+2026-03-07 12:10:48:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-03-07 12:10:48: UnicodeEncodeError: 'charmap' codec can't encode character '\u2713' in position 0: character maps to <undefined>
+2026-03-07 12:10:49: Exception ignored in: <function QdrantClient.__del__ at 0x000002CF2980FF60>
+2026-03-07 12:10:49: Traceback (most recent call last):
+2026-03-07 12:10:49:   File "C:\Users\rames\AppData\Local\Programs\Python\Python312\Lib\site-packages\qdrant_client\qdrant_client.py", line 169, in __del__
+2026-03-07 12:10:49:   File "C:\Users\rames\AppData\Local\Programs\Python\Python312\Lib\site-packages\qdrant_client\qdrant_client.py", line 178, in close
+2026-03-07 12:10:49:   File "C:\Users\rames\AppData\Local\Programs\Python\Python312\Lib\site-packages\qdrant_client\local\qdrant_local.py", line 85, in close
+2026-03-07 12:10:49: ImportError: sys.meta_path is None, Python is likely shutting down
+2026-03-07 12:11:46: Traceback (most recent call last):
+2026-03-07 12:11:46:   File "c:\Users\rames\Desktop\rag\agentic-rag-for-dummies-main\fastapi_server.py", line 34, in <module>
+2026-03-07 12:11:46:     default_rag.initialize()
+2026-03-07 12:11:46:   File "c:\Users\rames\Desktop\rag\agentic-rag-for-dummies-main\project\core\rag_system.py", line 22, in initialize
+2026-03-07 12:11:46:     self.vector_db.create_collection(self.collection_name)
+2026-03-07 12:11:46:   File "c:\Users\rames\Desktop\rag\agentic-rag-for-dummies-main\project\db\vector_db_manager.py", line 59, in create_collection
+2026-03-07 12:11:46: 
+2026-03-07 12:11:46:   File "C:\Users\rames\AppData\Local\Programs\Python\Python312\Lib\encodings\cp1252.py", line 19, in encode
+2026-03-07 12:11:46:     return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+2026-03-07 12:11:46:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-03-07 12:11:46: ^^^^^^^^^^^^^^^^^^^^^^^
+2026-03-07 12:11:46: UnicodeEncodeError: 'charmap' codec can't encode character '\u2713' in position 0: character maps to <undefined>
+2026-03-07 12:11:46: Exception ignored in: <function QdrantClient.__del__ at 0x000001902954FF60>
+2026-03-07 12:11:46: Traceback (most recent call last):
+2026-03-07 12:11:46:   File "C:\Users\rames\AppData\Local\Programs\Python\Python312\Lib\site-packages\qdrant_client\qdrant_client.py", line 169, in __del__
+2026-03-07 12:11:46:   File "C:\Users\rames\AppData\Local\Programs\Python\Python312\Lib\site-packages\qdrant_client\qdrant_client.py", line 178, in close
+2026-03-07 12:11:46:   File "C:\Users\rames\AppData\Local\Programs\Python\Python312\Lib\site-packages\qdrant_client\local\qdrant_local.py", line 85, in close
+2026-03-07 12:11:46: ImportError: sys.meta_path is None, Python is likely shutting down

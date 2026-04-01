@@ -8,10 +8,10 @@ import {
     RefreshControl,
     TextInput,
     Alert,
-    ActivityIndicator,
     StatusBar,
     Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Colors, Spacing, Typography, BorderRadius, Elevation } from '../styles/theme';
 import { useAuth } from '../context/AuthContext';
@@ -34,10 +34,13 @@ const FileBrowserScreen = ({ navigation, route }) => {
     const [viewMode, setViewMode] = useState('list'); // 'list' or 'grid'
 
     useEffect(() => {
-        loadFiles();
-    }, [folderId]);
+        if (accessToken) {
+            loadFiles();
+        }
+    }, [folderId, accessToken]);
 
     const loadFiles = async (pageToken = null) => {
+        if (!accessToken) return;
         try {
             if (!pageToken) setIsLoading(true);
             else setIsLoadingMore(true);
@@ -153,8 +156,12 @@ const FileBrowserScreen = ({ navigation, route }) => {
         }
     };
 
+    const handlePreview = (file) => {
+        navigation.navigate('FilePreview', { file });
+    };
+
     return (
-        <View style={styles.container}>
+        <SafeAreaView style={styles.container} edges={['top']}>
             <StatusBar barStyle="dark-content" backgroundColor={Colors.background} />
 
             {/* Custom Header */}
@@ -284,6 +291,7 @@ const FileBrowserScreen = ({ navigation, route }) => {
                         <FileCard
                             file={item}
                             onPress={handleFilePress}
+                            onPreview={handlePreview}
                             isSelected={selectedFiles.has(item.id)}
                             onSelect={handleSelect}
                             selectionMode={selectionMode}
@@ -325,7 +333,7 @@ const FileBrowserScreen = ({ navigation, route }) => {
                     contentContainerStyle={files.length === 0 ? styles.emptyListContent : undefined}
                 />
             )}
-        </View>
+        </SafeAreaView>
     );
 };
 
@@ -333,7 +341,6 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: Colors.background,
-        paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 44,
     },
     header: {
         flexDirection: 'row',

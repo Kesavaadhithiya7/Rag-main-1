@@ -12,7 +12,12 @@
           "package_name": "com.drivedrop.app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "448834567067-95m2dbltj5mkh90nej57kppstb97o4cu.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBxY-Y4QlfF0bYb1ZnB7cXzS2p2dE0H8bo"
@@ -20,7 +25,49 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "448834567067-95m2dbltj5mkh90nej57kppstb97o4cu.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:448834567067:android:9eacb3d214ed0ad1d8ff3e",
+        "android_client_info": {
+          "package_name": "com.drivedrop.app.cloud"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "448834567067-c64qj4k478vb90sp6dctjfihpakklm4g.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.drivedrop.app.cloud",
+            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
+          }
+        },
+        {
+          "client_id": "448834567067-95m2dbltj5mkh90nej57kppstb97o4cu.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBxY-Y4QlfF0bYb1ZnB7cXzS2p2dE0H8bo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "448834567067-95m2dbltj5mkh90nej57kppstb97o4cu.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

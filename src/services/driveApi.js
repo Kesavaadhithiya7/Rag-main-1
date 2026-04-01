@@ -1,10 +1,12 @@
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
+const { FileSystemUploadType, uploadAsync } = FileSystem;
 
 const DRIVE_API_BASE = 'https://www.googleapis.com/drive/v3';
 const UPLOAD_API_BASE = 'https://www.googleapis.com/upload/drive/v3';
 
 const makeRequest = async (url, accessToken, options = {}) => {
     try {
+        console.log(`[DriveAPI] Request to: ${url.split('?')[0]}`);
         const response = await fetch(url, {
             ...options,
             headers: {
@@ -14,20 +16,28 @@ const makeRequest = async (url, accessToken, options = {}) => {
         });
 
         if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error?.message || 'Drive API request failed');
+            const errorText = await response.text();
+            let errorMsg = 'Drive API request failed';
+            try {
+                const errorJson = JSON.parse(errorText);
+                errorMsg = errorJson.error?.message || errorMsg;
+                console.error('[DriveAPI] Error Response:', JSON.stringify(errorJson, null, 2));
+            } catch (e) {
+                console.error('[DriveAPI] Raw Error Text:', errorText);
+            }
+            throw new Error(errorMsg);
         }
 
         return await response.json();
     } catch (error) {
-        console.error('Drive API Error:', error);
+        console.error('[DriveAPI] Request failed:', error.message);
         throw error;
     }
 };
 
 // List files from Google Drive
 export const listFiles = async (accessToken, {
-    pageSize = 20,
+    pageSize = 30,
     pageToken = null,
     query = null,
     orderBy = 'modifiedTime desc',
@@ -72,14 +82,25 @@ export const searchFiles = async (accessToken, searchTerm) => {
 };
 
 // Upload a file to Google Drive using a robust 2-step process
+// Step 1: Upload media content
+// Step 2: Update filename and move to folder if requested
 export const uploadFile = async (accessToken, fileUri, fileName, mimeType, folderId = null) => {
     try {
-        console.log('Starting 2-step upload for:', fileName);
+        console.log('[DriveAPI] FileSystem keys:', Object.keys(FileSystem || {}));
+        console.log(`[DriveAPI] Starting upload of ${fileName} (${mimeType})`);
 
-        // STEP 1: Upload the binary content first (Simple Media Upload)
-        // This creates a file with minimal metadata
-        const uploadResult = await FileSystem.uploadAsync(
-            `${UPLOAD_API_BASE}/files?uploadType=media`,
+        console.log('[DriveAPI] FileSystem properties:', {
+            hasUploadAsync: typeof uploadAsync === 'function',
+            hasUploadType: typeof FileSystemUploadType !== 'undefined'
+        });
+
+        // Use the constant or fallback to 0 (default for BINARY_CONTENT in most versions)
+        const uploadType = (FileSystemUploadType && FileSystemUploadType.BINARY_CONTENT) || 0;
+
+        // STEP 1: Upload binary content
+        const uploadUrl = `${UPLOAD_API_BASE}/files?uploadType=media`;
+        const uploadResult = await uploadAsync(
+            uploadUrl,
             fileUri,
             {
                 httpMethod: 'POST',
@@ -87,48 +108,45 @@ export const uploadFile = async (accessToken, fileUri, fileName, mimeType, folde
                     Authorization: `Bearer ${accessToken}`,
                     'Content-Type': mimeType,
                 },
-                uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+                uploadType: uploadType,
             }
         );
 
         if (uploadResult.status < 200 || uploadResult.status >= 300) {
-            console.error('Binary upload failed:', uploadResult.body);
-            throw new Error(`Binary upload failed with status ${uploadResult.status}`);
+            console.error('[DriveAPI] Binary upload failed status:', uploadResult.status);
+            console.error('[DriveAPI] Binary upload error:', uploadResult.body);
+            throw new Error(`Upload failed with status ${uploadResult.status}`);
         }
 
         const initialFile = JSON.parse(uploadResult.body);
         const fileId = initialFile.id;
-        console.log('Binary upload successful, ID:', fileId);
+        console.log('[DriveAPI] Binary upload successful, ID:', fileId);
 
-        // STEP 2: Update the metadata (name and parents)
+        // STEP 2: Update Metadata (name and parents)
+        // Note: For existing files, parents are updated via addParents query param
         const metadata = {
             name: fileName,
         };
 
+        const patchParams = new URLSearchParams();
         if (folderId) {
-            metadata.addParents = folderId; // For existing files, we use addParents
+            patchParams.append('addParents', folderId);
         }
+        patchParams.append('fields', 'id,name,mimeType,modifiedTime,size');
 
-        const patchResponse = await fetch(`${DRIVE_API_BASE}/files/${fileId}`, {
+        const patchUrl = `${DRIVE_API_BASE}/files/${fileId}?${patchParams.toString()}`;
+        const finalFile = await makeRequest(patchUrl, accessToken, {
             method: 'PATCH',
             headers: {
-                Authorization: `Bearer ${accessToken}`,
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify(metadata),
         });
 
-        if (!patchResponse.ok) {
-            const errorText = await patchResponse.text();
-            console.error('Metadata patch failed:', errorText);
-            throw new Error('Failed to update file metadata after upload');
-        }
-
-        const finalFile = await patchResponse.json();
-        console.log('Upload workflow complete:', finalFile.id);
+        console.log('[DriveAPI] Metadata update successful:', finalFile.id);
         return finalFile;
     } catch (error) {
-        console.error('Robust upload error:', error);
+        console.error('[DriveAPI] Robust upload workflow error:', error.message);
         throw error;
     }
 };
@@ -160,23 +178,18 @@ export const getFileInfo = async (accessToken, fileId) => {
 };
 
 // Fetch raw content or exported text from a file
-export const fetchFileContent = async (accessToken, fileId, mimeType) => {
+export const fetchFileContent = async (accessToken, fileId, mimeType, asBase64 = false) => {
     try {
         let url = `${DRIVE_API_BASE}/files/${fileId}`;
 
         // If it's a Google Doc/Sheet/Slide, we must export it rather than download directly
         if (mimeType.includes('application/vnd.google-apps')) {
-            // For Documents, export as plain text
             if (mimeType === 'application/vnd.google-apps.document') {
                 url += '/export?mimeType=text/plain';
-            }
-            // For Presentations or Spreadsheets, it's harder to get raw text easily via export without parsing PDF/CSV.
-            // We'll fallback to text/plain if supported by Google.
-            else {
+            } else {
                 url += '/export?mimeType=text/plain';
             }
         } else {
-            // For normal files like .txt, .md, .csv etc, we download the media
             url += '?alt=media';
         }
 
@@ -188,12 +201,25 @@ export const fetchFileContent = async (accessToken, fileId, mimeType) => {
 
         if (!response.ok) {
             const errorMsg = await response.text();
-            console.warn(`Failed to extract text from file ${fileId}. Status: ${response.status}. Error: ${errorMsg}`);
-            return null; // Don't throw, just return null so the chat can say "No context available"
+            console.warn(`Failed to extract content from file ${fileId}. Status: ${response.status}. Error: ${errorMsg}`);
+            return null;
         }
 
-        const text = await response.text();
-        return text;
+        if (asBase64 || mimeType.startsWith('image/')) {
+            // For images, we need the binary data as base64 for processing by AI models
+            const blob = await response.blob();
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                    const base64data = reader.result.split(',')[1];
+                    resolve(base64data);
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        return await response.text();
     } catch (error) {
         console.error('File content fetch error:', error);
         return null;
